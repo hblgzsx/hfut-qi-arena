@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyBroadcastOrder,reserveBroadcast,finishBroadcast,calloutWait,validateCallGap,callGapSeconds,setCallGapSeconds,reserveResult,refreshResult,finishResultVoice,finishResultVisual,tableCallWait} from '../src/broadcast-order.ts';
+test('关闭成绩队列时叫号不等待自动成绩，仍等待手动播报和结束间隔',()=>{
+ const values=new Map<string,string>(),storage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v)}});
+ try{reserveResult('independent','automatic');assert.equal(tableCallWait('independent'),Infinity);assert.equal(tableCallWait('independent',false),0);reserveResult('independent','manual:one');assert.equal(tableCallWait('independent',false),Infinity);finishResultVoice('independent','manual:one',true);finishResultVisual('independent','manual:one');assert.ok(tableCallWait('independent',false)>14000);assert.equal(tableCallWait('independent'),Infinity);}finally{if(storage)Object.defineProperty(globalThis,'localStorage',storage);else Reflect.deleteProperty(globalThis,'localStorage');}
+});
 test('赛果在延迟入队前占位，声音与画面都完成后等待完整15秒才允许叫号',()=>{
  let q=emptyBroadcastOrder();assert.equal(calloutWait(q,0),0);
  q=reserveBroadcast(reserveBroadcast(q,'visual:1'),'voice:1');assert.equal(calloutWait(q,2000),Infinity);

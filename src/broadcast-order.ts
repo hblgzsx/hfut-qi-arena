@@ -15,6 +15,6 @@ export function refreshResult(scope:string,key:string){const order=read(scope),l
 export function finishResultVoice(scope:string,key:string,actuallySpoken=false){const now=Date.now(),gap=callGapSeconds(scope)*1000,order=finishBroadcast(read(scope),'voice:'+key,now,gap);write(scope,actuallySpoken?{...order,lastFinishedAt:now,notBefore:Math.max(order.notBefore,now+gap)}:order);}
 export function finishResultVisual(scope:string,key:string){write(scope,finishBroadcast(read(scope),'visual:'+key,Date.now(),callGapSeconds(scope)*1000));}
 export function discardResult(scope:string,key:string){finishResultVoice(scope,key);finishResultVisual(scope,key);}
-export function tableCallWait(scope:string){return calloutWait(read(scope),Date.now());}
+export function tableCallWait(scope:string,resultsEnabled=true){const order=read(scope);return calloutWait(resultsEnabled?order:{...order,pending:order.pending.filter(key=>key.startsWith('visual:manual:')||key.startsWith('voice:manual:'))},Date.now());}
 export function resultIsPending(scope:string,key:string){return read(scope).pending.some(k=>k==='visual:'+key||k==='voice:'+key);}
 export function resultVoiceEnabled(){try{return JSON.parse(localStorage.getItem('qi-arena-speech-v1')||'{}').enabled===true;}catch{return false;}}

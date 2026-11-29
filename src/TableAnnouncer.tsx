@@ -10,7 +10,7 @@ export function TableAnnouncer({state,resultsEnabled,enabled}:{state:State;resul
  useEffect(()=>{
   if(!enabled){setStatus('自动叫号队列已关闭');return;}
   const controller=new AbortController();let busy=false,active=true;
-  const ordered=()=>{if(!resultQueue.current){setStatus('叫号暂停：等待成绩播放队列开启');return false;}const wait=tableCallWait(eventId);if(wait===Infinity){setStatus('叫号等待：先完成成绩播报');return false;}if(wait>0){setStatus('成绩播报结束，'+Math.ceil(wait/1000)+' 秒后叫号');return false;}return true;};
+  const ordered=()=>{const wait=tableCallWait(eventId,resultQueue.current);if(wait===Infinity){setStatus('叫号等待：先完成成绩播报');return false;}if(wait>0){setStatus('播报间隔剩余 '+Math.ceil(wait/1000)+' 秒后叫号');return false;}return true;};
   const calls=()=>broadcastRows(stateRef.current).filter(r=>r.kind==='call'&&r.valid).sort((a,b)=>a.time-b.time);
   const delivered=(id:string)=>{try{return !!localStorage.getItem('qi-table-call:'+id);}catch{return false;}};
   async function next(){

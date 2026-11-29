@@ -1,0 +1,12 @@
+import {spawn} from 'node:child_process';
+import {readFile,access,writeFile} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import assert from 'node:assert/strict';
+const pkg=resolve('output/desktop/QiArena-Windows'),data=resolve(process.env.QI_DATA_DIR??'output/desktop-qa-fifth'),env={...process.env,QI_DATA_DIR:data,QI_NO_OPEN:'1'},config=JSON.parse(await readFile(join(data,'config.json'))),node=join(pkg,'runtime/node.exe');
+const start=()=>spawn('powershell.exe',['-NoProfile','-Command',"& '"+join(pkg,'启动系统.cmd').replaceAll("'","''")+"'"],{env,windowsHide:true,stdio:'ignore'});
+const one=start(),two=start(),wait=p=>p.exitCode!==null?Promise.resolve(p.exitCode):new Promise(r=>p.on('exit',r));const [first,second]=await Promise.all([wait(one),wait(two)]);assert.equal(first,0);assert.equal(second,0);
+const base='http://127.0.0.1:'+config.appPort;let healthy=false;for(let i=0;i<900;i++){try{const r=await fetch(base+'/api/health',{signal:AbortSignal.timeout(500)});if(r.ok&&(await r.json()).instance===config.instance){healthy=true;break;}}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(healthy,'CMD launch must start the actual runtime');
+const r=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@example.test',password:'rehearsal-password-2026'})});assert.equal(r.status,200);const {token}=await r.json(),snap=await (await fetch(base+'/api/events/rehearsal',{headers:{authorization:'Bearer '+token}})).json();assert.equal(Object.values(snap.state.tournaments).reduce((n,t)=>n+Object.keys(t.results).length,0),15);
+const stop=spawn(node,[join(pkg,'stop.mjs')],{env,windowsHide:true,stdio:'ignore'});assert.equal(await new Promise(r=>stop.on('exit',r)),0);assert.equal(await access(join(data,'host.lock')).then(()=>true).catch(()=>false),false);
+console.log('PASS actual double CMD launch, existing scores preserved, safe stop');
+await writeFile('output/v2/windows-cmd-smoke.json',JSON.stringify({doubleCmdStart:true,preservedScores:15,safeStop:true,dataDirectoryOutsideDistributable:true},null,2));

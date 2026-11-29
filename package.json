@@ -20,12 +20,14 @@
     "demo:v2": "node --import tsx backend-v2/demo.ts",
     "test:v2:load": "node --import tsx backend-v2/loadtest.ts",
     "build:v2": "tsc -b && node backend-v2/build-client.mjs && node backend-v2/build-offline.mjs",
-    "test:v2:browser": "node backend-v2/browser.mjs"
+    "test:v2:browser": "node backend-v2/browser.mjs",
+    "package:windows": "npm run build:v2 && node desktop-host/build-package.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
+    "@noble/hashes": "^2.4.0",
     "@supabase/supabase-js": "^2.119.0",
     "bcryptjs": "^3.0.3",
     "fastify": "^5.12.8",

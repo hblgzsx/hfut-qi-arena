@@ -1,3 +1,4 @@
+import {sha256} from '@noble/hashes/sha2.js';
 import type {State} from './engine.ts';
 import {buildBracket,validateState,SPORT_NAMES} from './engine.ts';
 import {defaultEvent} from './event-settings.ts';
@@ -6,7 +7,7 @@ import {candidates} from './runtime-v2.ts';
 import type {RuntimeSettings} from './runtime-v2.ts';
 import type {EventReport} from './event-reports.ts';
 export interface EmergencyPackage{format:'qi-arena-v2';eventId:string;version:number;lastSyncedAt:string;exportedAt:string;state:State;settings:RuntimeSettings;offlineCommands:unknown[];checksum:string}
-async function digest(value:unknown){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value))))).map(n=>n.toString(16).padStart(2,'0')).join('');}
+async function digest(value:unknown){const bytes=new TextEncoder().encode(JSON.stringify(value));const result=globalThis.crypto?.subtle?new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)):sha256(bytes);return Array.from(result,n=>n.toString(16).padStart(2,'0')).join('');}
 export async function emergencyPackage(input:Omit<EmergencyPackage,'format'|'exportedAt'|'checksum'>):Promise<EmergencyPackage>{const {eventId,version,state,settings,lastSyncedAt,offlineCommands}=structuredClone(input);const data={format:'qi-arena-v2' as const,eventId,version,state,settings,lastSyncedAt,offlineCommands,exportedAt:new Date().toISOString()};return {...data,checksum:await digest(data)};}
 export async function parseEmergency(raw:string):Promise<EmergencyPackage>{if(raw.length>12*1024*1024)throw new Error('备份文件过大');const p=JSON.parse(raw);if(p.format!=='qi-arena-v2'||!Number.isInteger(p.version)||!Array.isArray(p.offlineCommands)||!/^\d{4}-/.test(p.lastSyncedAt))throw new Error('备份格式不正确');const {checksum,...body}=p;if(await digest(body)!==checksum)throw new Error('备份校验不通过，文件可能损坏');validateState(p.state);return p;}
 async function cacheDb(){return new Promise<IDBDatabase>((resolve,reject)=>{const request=indexedDB.open('qi-arena-v2-emergency',1);request.onupgradeneeded=()=>request.result.createObjectStore('snapshots');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}

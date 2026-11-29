@@ -1,0 +1,19 @@
+{
+  "name": "qi-arena-desktop-host",
+  "private": true,
+  "type": "module",
+  "version": "2.0.0",
+  "dependencies": {
+    "fastify": "5.12.8",
+    "@fastify/cors": "11.4.3",
+    "@fastify/rate-limit": "11.3.0",
+    "@fastify/static": "11.0.0",
+    "pg": "8.23.1",
+    "jose": "6.2.18",
+    "bcryptjs": "3.0.3",
+    "zod": "4.6.7",
+    "@embedded-postgres/windows-x64": "17.12.0-beta.19",
+    "qrcode": "1.5.4",
+    "@noble/hashes": "2.4.0"
+  }
+}

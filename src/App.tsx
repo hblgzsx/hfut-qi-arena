@@ -3,6 +3,7 @@ import {pendingResultJobs,rememberResultJob,forgetResultJob,resultDeliveryId,res
 import {flushBroadcastReceipts} from './broadcast-lease';
 import {BroadcastConsole} from './BroadcastConsole';
 import {setResultSpeechEnabled} from './SpeechControls';
+import {AUTOMATIC_SPEECH_FAILED} from './automatic-speech';
 import {signOutCurrentDevice} from './sign-out';
 import {DataTable} from './DataTable';
 import {RefereeManagement} from './RefereeManagement';
@@ -75,6 +76,8 @@ export function App() {
   function saveQueuePreferences(results:boolean,calls:boolean){try{localStorage.setItem('qi-broadcast-queues-v1:'+eventId+':'+(cloud.profile?.id??'local'),JSON.stringify({results,calls}));}catch{}}
   function toggleQueue(){saveQueuePreferences(!queueEnabled,callQueueEnabled);setQueueOverride(!queueEnabled);}
   function toggleCallQueue(){saveQueuePreferences(queueEnabled,!callQueueEnabled);setCallQueueEnabled(!callQueueEnabled);}
+  function manualBroadcastMode(){saveQueuePreferences(false,false);setQueueOverride(false);setCallQueueEnabled(false);setAnnouncement(null);for(const key of orderedResults.current)discardResult(eventId,key);orderedResults.current.clear();}
+  useEffect(()=>{if(!canAdmin)return;const failed=(e:Event)=>{manualBroadcastMode();setBroadcastConsole(true);setNotice(((e as CustomEvent<string>).detail||'语音播放失败')+'；自动队列已暂停。记录继续接收，请在控制台手动点击播放。');};window.addEventListener(AUTOMATIC_SPEECH_FAILED,failed);return()=>window.removeEventListener(AUTOMATIC_SPEECH_FAILED,failed);},[cloud.profile?.id,cloud.profile?.role]);
   useEffect(()=>{const release=()=>{for(const key of orderedResults.current)discardResult(eventId,key);orderedResults.current.clear();};window.addEventListener('pagehide',release);return()=>{window.removeEventListener('pagehide',release);release();};},[projection,queueEnabled]);
   const canAdmin=!cloud.enabled||(cloud.profile?.role==='admin'||cloud.profile?.role==='superadmin'),canRecord=!cloud.enabled||cloud.profile?.role==='admin'||cloud.profile?.role==='superadmin'||cloud.profile?.role==='referee';
   useEffect(()=>{if(canAdmin)setResultSpeechEnabled(queueEnabled);},[canAdmin,queueEnabled]);
@@ -295,7 +298,7 @@ export function App() {
     {celebrate&&<div className="confetti" aria-hidden="true">{Array.from({length:48},(_,i)=><i key={i} style={{left:`${(i*37)%100}%`,animationDelay:`${(i%8)*.1}s`,background:['#ec784c','#e5bd64','#4c7967','#f0c6ac'][i%4],transform:`rotate(${i*23}deg)`}}/>)}</div>}
     {account&&<Modal title="账号与权限中心" subtitle="管理员统一分配账号 · 手机实时录分" close={closeAccount}><AccountPanel onWorkState={(busy,unsaved)=>{accountWork.current={busy,unsaved};}} profile={cloud.profile} call={cloud.call} onChanged={()=>void cloud.refresh()}/></Modal>}
     {announcement&&queueEnabled&&(projection||!canAdmin)&&<ResultBroadcast key={announcement.key} event={announcement} speakEnabled={projection&&canAdmin} onConsole={canAdmin&&hasSelectedEvent?()=>setBroadcastConsole(true):undefined} onClose={closeAnnouncement}/>}
-    {broadcastConsole&&canAdmin&&hasSelectedEvent&&<BroadcastConsole state={state} call={cloud.call} onBack={()=>setBroadcastConsole(false)} projection={projection} onToggleCallQueue={toggleCallQueue} queueEnabled={queueEnabled} onToggleQueue={toggleQueue} callQueueEnabled={callQueueEnabled&&canAdmin} queueSince={queueSince}/>}
+    {broadcastConsole&&canAdmin&&hasSelectedEvent&&<BroadcastConsole onManualMode={manualBroadcastMode} state={state} call={cloud.call} onBack={()=>setBroadcastConsole(false)} projection={projection} onToggleCallQueue={toggleCallQueue} queueEnabled={queueEnabled} onToggleQueue={toggleQueue} callQueueEnabled={callQueueEnabled&&canAdmin} queueSince={queueSince}/>}
     {saving&&<div className="saving-indicator" role="status">正在提交云端，请稍候…</div>}
   </div>;
 }

@@ -9,6 +9,7 @@ import type {VoiceGender} from './voice-policy';
 import {playSpeechChunks} from './speech-playback';
 import {claimBroadcast,OtherBroadcastDevice,withBroadcastHeartbeat} from './broadcast-lease';
 import {resultDeliveryId,resultWasDelivered,markResultDelivered} from './result-delivery';
+import {pauseAutomaticSpeech} from './automatic-speech';
 type Preferences={enabled:boolean;voice:string;style:'standard'|'energetic'|'calm';duration:number;gender:VoiceGender};
 const KEY='qi-arena-speech-v1';
 const styles={standard:{label:'标准赛事解说',rate:1,pitch:1},energetic:{label:'热烈竞技',rate:1.04,pitch:1},calm:{label:'沉稳播音',rate:.94,pitch:1}};
@@ -25,7 +26,7 @@ export function useAnnouncementSpeech(event:SpokenResult&{key:string;drawnAt?:st
   const id=resultDeliveryId(event);
   const finish=(spoken=false)=>{if(!active)return;finishResultVoice(eventId,event.key,spoken);setBusy(false);setError('');};
   async function run(){
-   if(!navigator.locks){setError('浏览器缺少播报锁，请使用 Edge 或 Chrome');return;}
+   if(!navigator.locks){pauseAutomaticSpeech('浏览器缺少播报锁，请使用 Edge 或 Chrome');setBusy(false);return;}
    while(active){
     try{
      let done=false;
@@ -43,7 +44,7 @@ export function useAnnouncementSpeech(event:SpokenResult&{key:string;drawnAt?:st
       finally{finish(true);}
      });
      if(done)return;
-    }catch(e){if(active)setError((e as Error).message+'；待播任务已保留，将自动重试');}
+    }catch(e){if(active){if(e instanceof OtherBroadcastDevice){setError((e as Error).message);}else{setError((e as Error).message);setBusy(false);pauseAutomaticSpeech((e as Error).message);return;}}}
     if(active)await delay();
    }
   }

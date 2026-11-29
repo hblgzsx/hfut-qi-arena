@@ -5,6 +5,7 @@ import {eventId} from './cloud';
 import {claimBroadcast,OtherBroadcastDevice,withBroadcastHeartbeat} from './broadcast-lease';
 import {playManualSpeech} from './SpeechControls';
 import {broadcastRows} from './broadcast-data';
+import {pauseAutomaticSpeech} from './automatic-speech';
 export function TableAnnouncer({state,resultsEnabled,enabled}:{state:State;resultsEnabled:boolean;enabled:boolean}){
  const [status,setStatus]=useState('自动叫号队列已关闭'),stateRef=useRef(state),resultQueue=useRef(resultsEnabled);stateRef.current=state;resultQueue.current=resultsEnabled;
  useEffect(()=>{
@@ -30,7 +31,7 @@ export function TableAnnouncer({state,resultsEnabled,enabled}:{state:State;resul
      try{localStorage.setItem('qi-table-call:'+row.callId,'done');}catch{}
      try{await claimBroadcast(row.callId!,false,controller.signal);}catch{setStatus('叫号已播完，云端回执待网络恢复后补交');}
     });
-   }catch(e){if(active)setStatus((e as Error).message+'；未完成叫号仍保留，将自动重试');}
+   }catch(e){if(active){setStatus((e as Error).message);if(!(e instanceof OtherBroadcastDevice)){active=false;pauseAutomaticSpeech((e as Error).message);}}}
    finally{busy=false;}
   }
   void next();const timer=setInterval(()=>void next(),1500);

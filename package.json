@@ -5,28 +5,48 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node backend-v2/build-offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
     "test:arena": "node tests/arena-browser.mjs",
     "test:broadcast": "node --experimental-strip-types tests/broadcast-browser.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "dev:v2": "vite --host 127.0.0.1 --port 5174",
+    "server:v2": "node --import tsx backend-v2/main.ts",
+    "test:v2": "node --import tsx --test backend-v2/test.ts",
+    "check:v2": "tsc -p tsconfig.server.json",
+    "bootstrap:v2": "node --import tsx backend-v2/bootstrap.ts",
+    "demo:v2": "node --import tsx backend-v2/demo.ts",
+    "test:v2:load": "node --import tsx backend-v2/loadtest.ts",
+    "build:v2": "tsc -b && node backend-v2/build-client.mjs && node backend-v2/build-offline.mjs",
+    "test:v2:browser": "node backend-v2/browser.mjs"
   },
   "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
     "@supabase/supabase-js": "^2.119.0",
+    "bcryptjs": "^3.0.3",
+    "fastify": "^5.12.8",
+    "jose": "^6.2.18",
     "lucide-react": "^0.468.0",
     "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
     "pptx-preview": "^1.0.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
     "playwright": "^1.65.1",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3",
     "vite": "^7.2.2"
   }

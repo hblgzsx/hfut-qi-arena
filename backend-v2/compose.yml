@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: arena
+      POSTGRES_USER: arena
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: [arena-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U arena]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  app:
+    build: {context: .., dockerfile: backend-v2/Dockerfile}
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://arena:${POSTGRES_PASSWORD}@db:5432/arena
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://localhost}
+      BACKUP_DIR: /backups
+    ports: [127.0.0.1:8080:8080]
+    volumes: [arena-backups:/backups]
+    # Upload/bootstrap is an explicit one-time operation, never automatic restoration.
+  caddy:
+    image: caddy:2
+    profiles: [tls]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    ports: [80:80,443:443]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  caddy-data:
+  caddy-config:
+  arena-db:
+  arena-backups:

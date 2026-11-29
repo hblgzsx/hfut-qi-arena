@@ -30,7 +30,7 @@ export interface Schedule {
 }
 export const tableKey = (sport: Sport, table: number) => sport + ':' + table;
 export const tableName = (sport: Sport, table: number) => SPORT_NAMES[sport] + ' ' + table + ' 号桌';
-export function tableCallText(t:Tournament,table:number,match:Match){const name=(id:string|null)=>t.players.find(p=>p.id===id)?.name??'待定选手';return tableName(t.sport,table)+'，下一场，'+match.label.replace('1/4 决赛','四分之一决赛')+'，'+name(match.a.id)+'对'+name(match.b.id)+'。本场采用'+(match.bestOf===1?'一局定胜负':'三局两胜')+'。请两位选手前往'+tableName(t.sport,table)+'准备比赛。';}
+export function tableCallText(t:Tournament,table:number,match:Match){const name=(id:string|null)=>t.players.find(p=>p.id===id)?.name??'待定选手';return name(match.a.id)+'、'+name(match.b.id)+'，'+tableName(t.sport,table)+'。';}
 export const occupied = (a: TableAssignment) => a.status === 'called' || a.status === 'playing';
 export function validateTableBindings(s:Schedule,requireAll=true) {
   if(SPORTS.some(sport=>!Number.isInteger(s.counts[sport])||s.counts[sport]<1||s.counts[sport]>30))throw new Error('每个项目的棋盘数量必须是 1—30 的整数。');
@@ -58,7 +58,7 @@ function randomized(ids: string[], seed: string) {
   }
   return ids;
 }
-export function prepareDraw(state: State, sport: Sport, absent: string[], priority: string[], seed = crypto.randomUUID()): State {
+export function prepareDraw(state: State, sport: Sport, absent: string[], priority: string[], seed: string = crypto.randomUUID()): State {
   if (state.schedule?.assignments.some(a => occupied(a))) throw new Error('已有叫号或进行中对局，请先结束现场比赛再重新抽签。');
   const next = structuredClone(state);
   const t = next.tournaments[sport];
@@ -154,7 +154,7 @@ export function validateSchedule(state: State) {
   }
   const tables = new Set<string>(), players = new Set<string>();
   for (const a of s.assignments) {
-    if (!SPORTS.includes(a.sport) || !Number.isInteger(a.table) || a.table < 1 || a.table > s.counts[a.sport] ||
+    if (!SPORTS.includes(a.sport) || !Number.isInteger(a.table) || a.table < 1 || (occupied(a) ? a.table > s.counts[a.sport] : a.table > 30) ||
         !Array.isArray(a.players) || a.players.length !== 2 || !Number.isFinite(a.calledAt) ||
         !['called','playing','finished','cancelled'].includes(a.status)) throw new Error('棋盘占用记录无效。');
     if (!occupied(a)) continue;

@@ -1,0 +1,1 @@
+{"extends":"./tsconfig.json","compilerOptions":{"types":["node"],"noEmit":true},"include":["backend-v2","src/runtime-v2.ts","src/emergency-v2.ts"],"exclude":[]}

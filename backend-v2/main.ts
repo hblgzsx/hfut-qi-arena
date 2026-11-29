@@ -1,0 +1,18 @@
+import {readFile,mkdir,writeFile,rename} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {emergencyPackage} from '../src/emergency-v2.ts';
+import {postgres} from './database.ts';
+import {buildServer} from './app.ts';
+import {backupSettings} from '../src/event-settings.ts';
+import staticPlugin from '@fastify/static';
+const url=process.env.DATABASE_URL,secret=process.env.JWT_SECRET;if(!url||!secret||secret.length<32)throw new Error('必须设置 DATABASE_URL 和至少32字符的 JWT_SECRET');
+const db=postgres(url);
+await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
+const {app,store}=await buildServer(db,secret,{origin:process.env.CORS_ORIGIN,logger:true});
+await app.register(staticPlugin,{root:resolve('dist')});app.get('/',(_,reply)=>reply.sendFile('v2.html'));
+let ticking=false,backing=false;
+const tick=setInterval(async()=>{if(ticking)return;ticking=true;try{const rows=(await db.query("select id from ops_events where base#>>'{schedule,running}'='true'")).rows;for(const r of rows)try{await store.tick(r.id);}catch(e){app.log.error(e,'scheduler failed');}}catch(e){app.log.error(e);}finally{ticking=false;}},1000);
+const backup=setInterval(async()=>{if(backing)return;backing=true;try{const events=(await db.query("select e.id,e.base,(select max(file_written_at) from ops_backups b where b.event_id=e.id) as last_at from ops_events e")).rows;for(const e of events){try{const config=backupSettings(e.base.event);if(!config.enabled||Date.now()-new Date(e.last_at??0).getTime()<config.intervalMinutes*60000)continue;const snap=await store.backup(e.id),folder=resolve(process.env.BACKUP_DIR??'var/backups',e.id);await mkdir(folder,{recursive:true});const name=join(folder,new Date().toISOString().replace(/[:.]/g,'-')+'.json.gz');await writeFile(name+'.tmp',gzipSync(JSON.stringify(await emergencyPackage({eventId:e.id,version:snap.version,state:snap.state,settings:snap.settings,lastSyncedAt:new Date().toISOString(),offlineCommands:[]}))));await rename(name+'.tmp',name);await db.query('update ops_backups set file_written_at=now() where event_id=$1 and version=$2',[e.id,snap.version]);}catch(error){app.log.error(error,'event backup failed');}}}catch(e){app.log.error(e,'backup failed');}finally{backing=false;}},30000);
+await app.listen({port:Number(process.env.PORT??8080),host:process.env.HOST??'127.0.0.1'});
+for(const sig of ['SIGINT','SIGTERM'] as const)process.once(sig,async()=>{clearInterval(tick);clearInterval(backup);await app.close();await db.close();});

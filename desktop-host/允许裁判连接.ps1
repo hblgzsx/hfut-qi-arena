@@ -1,4 +1,4 @@
-# Run only on the trusted event LAN, after first starting the application.
+﻿# Run only on the trusted event LAN, after first starting the application.
 $ErrorActionPreference='Stop'
 $folder=$PSScriptRoot
 $isAdmin=([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)

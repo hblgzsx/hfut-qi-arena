@@ -44,7 +44,16 @@ export async function startHost(){
  try{
   programDrive=await asciiDrive(root);dataDrive=await asciiDrive(data);pgDir=join(dataDrive.path,'database');controlBinary=join(programDrive.path,'node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe');const initBinary=join(programDrive.path,'node_modules/@embedded-postgres/windows-x64/native/bin/initdb.exe');
   if(!await exists(join(pgDir,'PG_VERSION'))){const passwordFile=join(dataDrive.path,'init-password.tmp');await writeFile(passwordFile,config.dbPassword+'\n',{mode:0o600});try{const result=await run(initBinary,['-D',pgDir,'-U','arena_owner','--pwfile='+passwordFile,'--encoding=UTF8','--locale=C','-A','scram-sha-256'],opts);await appendFile(join(logs,'database-init.log'),result.stdout+result.stderr);}finally{await unlink(passwordFile).catch(()=>{});}await appendFile(join(pgDir,'postgresql.conf'),"\nlisten_addresses='127.0.0.1'\nport="+config.pgPort+"\nmax_connections=40\nshared_buffers='64MB'\nsynchronous_commit=on\nfsync=on\nfull_page_writes=on\ntimezone='UTC'\n");}
-  const status=await run(controlBinary,['status','-D',pgDir],opts).then(()=>true).catch(()=>false);if(!status)await run(controlBinary,['start','-D',pgDir,'-l',join(dataDrive.path,'logs/postgres.log'),'-w','-t','60'],opts);databaseStarted=true;
+  const status=await run(controlBinary,['status','-D',pgDir],opts).then(()=>true).catch(()=>false);
+  if(!status){
+   // Keep the existing cluster when another program occupies its previous port.
+   if(!await free(config.pgPort)){
+    config.pgPort=await choose(15432,'127.0.0.1');
+    await json(join(data,'config.json'),config);
+   }
+   await run(controlBinary,['start','-D',pgDir,'-l',join(dataDrive.path,'logs/postgres.log'),'-o','-p '+config.pgPort,'-w','-t','60'],opts);
+  }
+  databaseStarted=true;
   const client=new Client({host:'127.0.0.1',port:config.pgPort,user:'arena_owner',password:config.dbPassword,database:'postgres',connectionTimeoutMillis:5000});await client.connect();try{if(!(await client.query("select 1 from pg_database where datname='arena'")).rows.length)await client.query('create database arena');}finally{await client.end();}
   if(!await free(config.appPort,'0.0.0.0')){config.appPort=await choose(config.appPort+1,'0.0.0.0');await json(join(data,'config.json'),config);}
   runtime=await startRuntime({connectionString:'postgresql://arena_owner:'+config.dbPassword+'@127.0.0.1:'+config.pgPort+'/arena',secret:config.jwtSecret,host:'0.0.0.0',port:config.appPort,root:join(root,'dist'),backupDir:join(data,'backups'),localSetup:true,instanceId:config.instance,logFile:join(logs,'application.log'),hostInfo:async()=>{const urls=lanUrls(config.appPort);return {urls,backupFolder:join(data,'backups'),qr:urls[0]?'data:image/svg+xml;base64,'+Buffer.from(await QRCode.toString(urls[0],{type:'svg',margin:2})).toString('base64'):null};}});

@@ -43,9 +43,8 @@ export function useCloud() {
     if(!supabase)return;mounted.current=true;void refresh();
     const {data:{subscription}}=supabase.auth.onAuthStateChange(()=>{setTimeout(()=>void refresh(),0);});
     const channel=supabase.channel(`event-${eventId}`).on('postgres_changes',{event:'*',schema:'public',table:'public_events',filter:`id=eq.${eventId}`},()=>void refresh()).subscribe();
-    const floorTimer=setInterval(()=>{void supabase!.functions.invoke('tournament',{body:{action:'floor-tick',eventId}});},10000);
     const timer=setInterval(()=>void refresh(),10000);const online=()=>void refresh();window.addEventListener('online',online);
-    return()=>{mounted.current=false;generation.current++;subscription.unsubscribe();void supabase!.removeChannel(channel);clearInterval(timer);clearInterval(floorTimer);window.removeEventListener('online',online);};
+    return()=>{mounted.current=false;generation.current++;subscription.unsubscribe();void supabase!.removeChannel(channel);clearInterval(timer);window.removeEventListener('online',online);};
   },[refresh]);
   async function replace(state:State,expectedRevision:string,message:string,sport:Sport,password='',reason=''){generation.current++;const data=await call('replace',{state,expectedRevision,message,sport,password,reason});generation.current++;const next=validateState(data.state);setRemote(next);return next;}
   async function score(sport:Sport,id:string,result:Result|null,expectedSignature:string){generation.current++;const data=await call('score',{sport,id,result,expectedSignature});generation.current++;const next=validateState(data.state);setRemote(next);return next;}

@@ -22,18 +22,8 @@ Deno.serve(async req=>{
     const body=JSON.parse(raw),eventId=body.eventId;
     if(typeof eventId!=='string'||!/^[a-z0-9-]{1,64}$/.test(eventId))return reply({error:'无效赛事标识'},400);
     if(body.action==='floor-tick'){
-      // Only derive dispatch from committed state and server time; accept no client state.
-      const {data:row,error}=await db.from('private_events').select('state').eq('id',eventId).is('deleted_at',null).maybeSingle();
-      if(error)throw error;
-      if(!row)return reply({ok:true});
-      const current=validateState(row.state);
-      if(!eventIsActive(current.event??defaultEvent()))return reply({ok:true});
-      const next=dispatchTables(current);
-      if(next!==current){
-        next.revision=crypto.randomUUID();
-        const {error:commitError}=await db.rpc('arena_commit',{p_id:eventId,p_revision:current.revision,p_state:next,p_public:redactState(next,'public')});
-        if(commitError)throw commitError;
-      }
+      // Legacy spectator tabs still send this heartbeat. Authenticated reads and
+      // score/schedule actions already dispatch; spectators must not write state.
       return reply({ok:true});
     }
     const token=(req.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');

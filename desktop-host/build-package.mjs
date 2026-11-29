@@ -16,7 +16,7 @@ for(const f of ['launcher.mjs','stop.mjs','package.json','允许裁判连接.cmd
 const start='@echo off\r\nchcp 65001 >nul\r\nset "QI_APP_DIR=%~dp0"\r\npowershell.exe -NoLogo -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath (Join-Path $env:QI_APP_DIR \'runtime\\node.exe\') -ArgumentList ([string][char]34 + (Join-Path $env:QI_APP_DIR \'launcher.mjs\') + [char]34) -WorkingDirectory $env:QI_APP_DIR -WindowStyle Hidden"\r\n';
 const stop='@echo off\r\nchcp 65001 >nul\r\ncd /d "%~dp0"\r\n"runtime\\node.exe" "stop.mjs"\r\nif errorlevel 1 pause\r\n';
 await writeFile(join(out,'启动系统.cmd'),start);await writeFile(join(out,'停止系统.cmd'),stop);
-await writeFile(join(out,'manifest.json'),JSON.stringify({product:'弈境赛事现场电脑版',version:'2.1.0',node:nodeVersion,postgres:'17.12',builtAt:new Date().toISOString(),data:'Data (created on first run, never replaced by this builder)'},null,2));
+await writeFile(join(out,'manifest.json'),JSON.stringify({product:'弈境赛事现场电脑版',version:'2.2.0',node:nodeVersion,postgres:'17.12',builtAt:new Date().toISOString(),data:'Data (created on first run, never replaced by this builder)'},null,2));
 await copyFile(join(root,'desktop-host/使用说明.txt'),join(out,'使用说明.txt'));
 await writeFile(join(out,'THIRD-PARTY-NOTICES.txt'),'Node.js '+nodeVersion+': see runtime/LICENSE.txt. PostgreSQL 17.12 / embedded-postgres: see node_modules/@embedded-postgres/windows-x64/LICENSE.md and native distribution notices. Other package licenses are retained in node_modules.\n');
 console.log('PORTABLE_PACKAGE '+out);

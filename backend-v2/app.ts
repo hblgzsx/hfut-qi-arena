@@ -1,3 +1,7 @@
+import {configureRules} from '../src/engine.ts';
+import type {Player} from '../src/engine.ts';
+import {validateRules} from '../src/tournament-rules.ts';
+import {replaceRegistration} from '../src/schedule-actions.ts';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -69,6 +73,25 @@ export async function buildServer(db:Database,secret:string,opts:{origin?:string
    else if(c.type==='rest'){state.event={...(state.event??defaultEvent()),restMinutes:validateRestMinutes(c.minutes)};}
    else if(c.type==='event'){state.event={...(state.event??defaultEvent()),...z.object({name:z.string(),startsAt:z.string(),endsAt:z.string(),venue:z.string(),autoBackup:z.object({enabled:z.boolean(),intervalMinutes:z.number().int().min(1).max(120)}).optional()}).parse(c.event)};}
    else if(c.type==='prizes'){state.prizes[sp.parse(c.sport)]=c.prizes as any;}
+   else if(c.type==='roster'){
+    if(Object.values(state.tournaments).some(t=>t.seeds.length))throw new Error('抽签已锁定，不能替换参赛名单');
+    const players=z.object({gomoku:z.array(z.unknown()).max(256),junqi:z.array(z.unknown()).max(256)}).parse(c.players);
+    state=replaceRegistration(state,{
+     gomoku:{...state.tournaments.gomoku,players:players.gomoku as Player[]},
+     junqi:{...state.tournaments.junqi,players:players.junqi as Player[]},
+    });
+   }
+   else if(c.type==='rules'){
+    const sport=sp.parse(c.sport);
+    if(state.schedule?.assignments.some(x=>x.sport===sport&&occupied(x)))throw new Error('有棋盘正在使用，待比赛结束后调整赛制');
+    state.tournaments[sport]=configureRules(state.tournaments[sport],validateRules(c.rules));
+    if(state.schedule)state.schedule.queues[sport]=state.schedule.queues[sport].filter(id=>id!=='BRONZE'||state.tournaments[sport].rules?.bronzeCount===1);
+   }
+   else if(c.type==='mode'){
+    if(c.sport!=='junqi')throw new Error('仅军棋支持切换玩法');
+    if(state.tournaments.junqi.seeds.length)throw new Error('抽签后玩法已锁定');
+    state.tournaments.junqi.mode=z.enum(['flip','layout']).parse(c.mode);
+   }
    else if(c.type==='draw'){const sport=sp.parse(c.sport);state=prepareDraw(state,sport,[],z.array(z.string()).parse(c.priority??[]),randomUUID());}
    else if(c.type==='configure'){const counts=z.object({gomoku:z.number().int().min(1).max(30),junqi:z.number().int().min(1).max(30)}).parse(c.counts);if(sch.assignments.some(x=>occupied(x)&&x.table>counts[x.sport]))throw new Error('不能删除占用棋盘');sch.counts=counts;sch.bindings=Object.fromEntries(Object.entries(z.record(z.string(),z.array(z.string())).parse(c.bindings)).map(([id,keys])=>[id,keys.filter(key=>['gomoku','junqi'].some(sport=>key.startsWith(sport+':')&&Number(key.split(':')[1])<=(counts as any)[sport]))]));validateTableBindings(sch);await checkJudges(sch.bindings,q);}
    else throw new Error('不支持的操作');

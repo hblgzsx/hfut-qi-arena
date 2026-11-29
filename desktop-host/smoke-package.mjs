@@ -2,7 +2,7 @@ import {spawn} from 'node:child_process';
 import {readFile,access,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import assert from 'node:assert/strict';
-const pkg=resolve('output/desktop/QiArena-Windows'),data=resolve(process.env.QI_DATA_DIR??'output/desktop-qa-fifth'),env={...process.env,QI_DATA_DIR:data,QI_NO_OPEN:'1'},config=JSON.parse(await readFile(join(data,'config.json'))),node=join(pkg,'runtime/node.exe');
+const pkg=resolve(process.env.QI_PACKAGE_DIR??'output/desktop/QiArena-Windows'),data=resolve(process.env.QI_DATA_DIR??'output/desktop-qa-fifth'),env={...process.env,QI_DATA_DIR:data,QI_NO_OPEN:'1'},config=JSON.parse(await readFile(join(data,'config.json'))),node=join(pkg,'runtime/node.exe');
 const start=()=>spawn('powershell.exe',['-NoProfile','-Command',"& '"+join(pkg,'启动系统.cmd').replaceAll("'","''")+"'"],{env,windowsHide:true,stdio:'ignore'});
 const one=start(),two=start(),wait=p=>p.exitCode!==null?Promise.resolve(p.exitCode):new Promise(r=>p.on('exit',r));const [first,second]=await Promise.all([wait(one),wait(two)]);assert.equal(first,0);assert.equal(second,0);
 const base='http://127.0.0.1:'+config.appPort;let healthy=false;for(let i=0;i<900;i++){try{const r=await fetch(base+'/api/health',{signal:AbortSignal.timeout(500)});if(r.ok&&(await r.json()).instance===config.instance){healthy=true;break;}}catch{}await new Promise(r=>setTimeout(r,200));}assert.ok(healthy,'CMD launch must start the actual runtime');

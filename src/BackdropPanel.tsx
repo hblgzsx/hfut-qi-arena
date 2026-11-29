@@ -1,11 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {eventId} from './cloud';
 type Viewer=import('pptx-preview/dist/previewer/PPTXPreviewer').PPTXPreviewer;
-async function storedDeck(file?:File):Promise<File|undefined>{
+async function storedDeck(key:string,file?:File):Promise<File|undefined>{
  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('qi-arena-presentations',1);r.onupgradeneeded=()=>r.result.createObjectStore('decks');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
- try{return await new Promise((resolve,reject)=>{const tx=db.transaction('decks',file?'readwrite':'readonly'),store=tx.objectStore('decks'),request=file?store.put(file,eventId):store.get(eventId);let value:File|undefined;request.onsuccess=()=>{value=file??request.result;};tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+ try{return await new Promise((resolve,reject)=>{const tx=db.transaction('decks',file?'readwrite':'readonly'),store=tx.objectStore('decks'),request=file?store.put(file,key):store.get(key);let value:File|undefined;request.onsuccess=()=>{value=file??request.result;};tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
 }
-export function BackdropPanel({canUpload,onClose}:{canUpload:boolean;onClose:()=>void}){
+export function BackdropPanel({canUpload,onClose,storageKey=eventId}:{storageKey?:string;canUpload:boolean;onClose:()=>void}){
  const host=useRef<HTMLDivElement>(null),viewer=useRef<Viewer|null>(null),fileRef=useRef<File|null>(null),generation=useRef(0);
  const [name,setName]=useState(''),[busy,setBusy]=useState(true),[error,setError]=useState(''),[count,setCount]=useState(0),[index,setIndex]=useState(0),[fullscreen,setFullscreen]=useState(false);
  async function render(file:File,persist=false,targetIndex=0){const request=++generation.current;setBusy(true);setError('');
@@ -13,13 +13,13 @@ export function BackdropPanel({canUpload,onClose}:{canUpload:boolean;onClose:()=
    const data=await file.arrayBuffer(),{init}=await import('pptx-preview');if(request!==generation.current||!host.current)return;
    viewer.current?.destroy();host.current.replaceChildren();const width=Math.max(240,host.current.getBoundingClientRect().width),height=Math.max(180,host.current.clientHeight);const v=init(host.current,{width,height,mode:'slide'});viewer.current=v;
    await v.preview(data);if(request!==generation.current)return;if(v.slideCount>100){v.destroy();throw new Error('最多支持 100 页，请拆分演示文稿。');}
-   fileRef.current=file;setName(file.name);setCount(v.slideCount);const page=Math.max(0,Math.min(v.slideCount-1,targetIndex));if(page)v.renderSingleSlide(page);setIndex(page);if(persist)try{await storedDeck(file);}catch{setError('已加载，可正常展示；本机空间不足，未能保存，刷新后需重新上传。');}
+   fileRef.current=file;setName(file.name);setCount(v.slideCount);const page=Math.max(0,Math.min(v.slideCount-1,targetIndex));if(page)v.renderSingleSlide(page);setIndex(page);if(persist)try{await storedDeck(storageKey,file);}catch{setError('已加载，可正常展示；本机空间不足，未能保存，刷新后需重新上传。');}
   }catch(e){if(request===generation.current){setError((e as Error).message||'PPTX 读取失败，请另存后重试。');setCount(0);}}finally{if(request===generation.current)setBusy(false);}
  }
  useEffect(()=>{
   let active=true;const controller=new AbortController();
   void (async()=>{try{
-   let file=await storedDeck().catch(()=>undefined);if(!active)return;
+   let file=await storedDeck(storageKey).catch(()=>undefined);if(!active)return;
    if(!file){const response=await fetch(`${import.meta.env.BASE_URL}backgrounds/awards.pptx`,{signal:controller.signal});if(!response.ok)throw new Error('颁奖模板加载失败，请重试或上传 PPTX 文件。');file=new File([await response.blob()],'内置颁奖模板.pptx',{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});}
    if(active)await render(file);
   }catch(e){if(active){setError((e as Error).message||'颁奖模板加载失败，请重试或上传 PPTX 文件。');setBusy(false);}}})();

@@ -1,7 +1,10 @@
 import {splitSpeechText} from './split-speech';
 let owned:SpeechSynthesisUtterance|null=null;
+let activeVoices=0;
+export function isSpeechActive(){return activeVoices>0;}
 export async function playSpeechChunks(text:string,options:{voice:SpeechSynthesisVoice|null;rate:number;pitch:number},signal:AbortSignal){
  if(!('speechSynthesis' in window))throw new Error('设备不支持语音播报');
+ activeVoices++;try{
  for(const part of splitSpeechText(text)){
   if(signal.aborted)throw new Error('已停止本次播报');
   await new Promise<void>((resolve,reject)=>{
@@ -16,4 +19,5 @@ export async function playSpeechChunks(text:string,options:{voice:SpeechSynthesi
    try{if(speechSynthesis.paused)speechSynthesis.resume();speechSynthesis.speak(speech);}catch(e){finish(e as Error);}
   });
  }
+ }finally{activeVoices--;}
 }
